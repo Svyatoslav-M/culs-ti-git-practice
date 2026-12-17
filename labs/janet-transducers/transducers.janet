@@ -18,13 +18,22 @@
 
 # 1. Mealy parity: after each byte, the symbol of the state entered.
 (defn mealy-parity [input]
-  # TODO: var, a fresh @"" buffer, each, step, buffer/push-string, string.
-  (error "Complete mealy-parity"))
+  (var state start)
+  (def out @"")
+  (each byte input
+    (set state (step state byte))
+    (buffer/push-string out (parity-symbol state)))
+  (string out))
 
 # 2. Moore parity: the start state's symbol, then one per state entered.
 (defn moore-parity [input]
-  # TODO: like mealy-parity, with one append before the loop.
-  (error "Complete moore-parity"))
+  (var state start)
+  (def out @"")
+  (buffer/push-string out (parity-symbol state))
+  (each byte input
+    (set state (step state byte))
+    (buffer/push-string out (parity-symbol state)))
+  (string out))
 
 # 3. Any Mealy machine: each cell of its table is [next-state output].
 (def copier
@@ -32,26 +41,47 @@
    :table {:q {48 [:q "0"] 49 [:q "1"]}}})
 
 (defn run-mealy [machine input]
-  # TODO: start at (machine :start); look up each cell in (machine :table);
-  # raise "Expected 0 or 1" when the cell is missing.
-  (error "Complete run-mealy"))
+  (var state (machine :start))
+  (def table (machine :table))
+  (def out @"")
+  (each byte input
+    (def cell (get (get table state) byte))
+    (if (= cell nil)
+      (error "Expected 0 or 1"))
+    (def [next-state sym] cell)
+    (set state next-state)
+    (buffer/push-string out sym))
+  (string out))
 
 # 4. Parity as a Mealy table.
 (def parity-machine
   {:start :even
-   :table {:even {}  # TODO: [next-state output] for byte 48 and byte 49
-           :odd  {}}})
+   :table {:even {48 [:even "E"] 49 [:odd "O"]}
+           :odd  {48 [:odd "O"]  49 [:even "E"]}}})
 
 # 5. Bonus: a Moore machine names an output for each state.
 (def moore-copier
   {:start :q0
    :outputs {:q0 "0" :q1 "1"}
-   :transitions {:q0 {}  # TODO: the next state for byte 48 and byte 49
-                 :q1 {}}})
+   :transitions {:q0 {48 :q0 49 :q1}
+                 :q1 {48 :q0 49 :q1}}})
 
 (defn run-moore [machine input]
-  # TODO (bonus): emit the start state's output, then one per state entered.
-  nil)
+  (var state (machine :start))
+  (def outputs (machine :outputs))
+  (def transitions (machine :transitions))
+  (def out @"")
+  (def start-out (get outputs state))
+  (if (= start-out nil)
+    (error "Expected 0 or 1"))
+  (buffer/push-string out start-out)
+  (each byte input
+    (def next-state (get (get transitions state) byte))
+    (if (= next-state nil)
+      (error "Expected 0 or 1"))
+    (set state next-state)
+    (buffer/push-string out (get outputs state)))
+  (string out))
 
 # Checks. You do not need to change anything below.
 
